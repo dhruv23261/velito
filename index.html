@@ -953,7 +953,7 @@ function fly(fromImg,k,target){
     {transform:"translate(-50%,-50%) scale(1) rotate(0)",opacity:1},
     {transform:`translate(calc(-50% + ${dx*.5}px),calc(-50% + ${lift}px)) scale(.75) rotate(-14deg)`,opacity:1,offset:.45},
     {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.32) rotate(8deg)`,opacity:.9}
-  ],{duration:780,easing:"cubic-bezier(.45,0,.25,1)"}).onfinish=()=>g.remove();
+  ],{duration:780,easing:"cubic-bezier(.45,0,.25,1)"}).onfinish=()=>g.remove(); setTimeout(()=>g.remove(),1200);
 }
 
 /* the bottle cut-out leaves the shelf, the page glides down, and it drops into the basket */
@@ -976,12 +976,15 @@ function dropIntoBasket(fromImg,k,done){
   document.body.appendChild(g);
   revealBasket();
   const dx=ex-sx, dy=rimY-sy;
+  // safety net: if the animation is paused (background tab, battery saver) still land the item
+  let landed=false; const land=()=>{ if(landed) return; landed=true; g.remove(); done() };
+  const dur=Math.min(1150,620+Math.abs(rimY-sy)*.45); setTimeout(land,dur+400);
   g.animate([
     {transform:"translate(-50%,-50%) scale(1) rotate(0)"},
     {transform:`translate(-50%,calc(-50% - 46px)) scale(1.04) rotate(-4deg)`,offset:.16},
     {transform:`translate(calc(-50% + ${dx*.7}px),calc(-50% + ${dy*.55}px)) scale(${(1+sEnd)/2}) rotate(-10deg)`,offset:.6},
     {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(${sEnd}) rotate(4deg)`}
-  ],{duration:Math.min(1150,620+Math.abs(dy)*.45),easing:"cubic-bezier(.45,.05,.35,1)",fill:"forwards"}).onfinish=()=>{ g.remove(); done() };
+  ],{duration:dur,easing:"cubic-bezier(.45,.05,.35,1)",fill:"forwards"}).onfinish=land;
 }
 
 function addToBasket(k,fromImg,noFly){
@@ -1147,10 +1150,12 @@ function endDrag(e){
   hovering=stage.matches(":hover");
   if(e.type==="pointerup"&&overDock(e.clientX,e.clientY)){
     const t=(inView(basketEl)?bItems:dropEl()).getBoundingClientRect();
-    ghost.animate([{left:ghost.style.left,top:ghost.style.top,height:"110px"},{left:t.left+t.width/2+"px",top:t.top+t.height/2+"px",height:"40px",opacity:.6}],{duration:260,easing:"ease-in",fill:"forwards"}).onfinish=()=>{ghost.remove();d.classList.remove("lifted");addToBasket(k,null,true)};
+    const an=ghost.animate([{left:ghost.style.left,top:ghost.style.top,height:"110px"},{left:t.left+t.width/2+"px",top:t.top+t.height/2+"px",height:"40px",opacity:.6}],{duration:260,easing:"ease-in",fill:"forwards"});
+    let ok=false; const fin=()=>{ if(ok) return; ok=true; ghost.remove();d.classList.remove("lifted");addToBasket(k,null,true) }; an.onfinish=fin; setTimeout(fin,600);
   } else {
     const o=d.querySelector("img").getBoundingClientRect();
     ghost.animate([{left:ghost.style.left,top:ghost.style.top},{left:o.left+o.width/2+"px",top:o.top+o.height*.62+"px",rotate:"0deg"}],{duration:380,easing:"cubic-bezier(.3,1.3,.5,1)",fill:"forwards"}).onfinish=()=>{ghost.remove();d.classList.remove("lifted")};
+    setTimeout(()=>{ghost.remove();d.classList.remove("lifted")},700);
   }
 }
 addEventListener("pointerup",endDrag);
